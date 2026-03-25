@@ -1,0 +1,284 @@
+<app-navbar></app-navbar>
+
+<div class="p-4 bg-gray-100 min-h-screen">
+  <!-- 🔔 DUE DATE ALERT BANNER -->
+  @if (showBanner && (overdueCount > 0 || dueTodayCount > 0)) {
+    <div
+      class="mb-4 bg-red-50 border border-red-300 text-red-700 p-3 flex justify-between items-center rounded-lg shadow-sm"
+    >
+      <div class="flex items-center gap-2 text-sm">
+        <span class="text-red-500 text-lg">●</span>
+        You have {{ overdueCount }} overdue task(s) and {{ dueTodayCount }} task(s) due today.
+      </div>
+
+      <button class="text-red-600 text-sm hover:underline" (click)="showBanner = false">
+        [x] Dismiss
+      </button>
+    </div>
+  }
+
+  <!-- 🔷 TOP STATS CARDS -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+    <div class="bg-white p-4 rounded-xl shadow border-l-4 border-blue-500">
+      <p class="text-gray-500 text-sm">Total Tasks</p>
+      <h2 class="text-2xl font-bold">{{ tasks.length }}</h2>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow border-l-4 border-blue-500">
+      <p class="text-gray-500 text-sm">To-Do</p>
+      <h2 class="text-2xl font-bold">{{ getCount('TODO') }}</h2>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow border-l-4 border-orange-500">
+      <p class="text-gray-500 text-sm">In Progress</p>
+      <h2 class="text-2xl font-bold">{{ getCount('IN_PROGRESS') }}</h2>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow border-l-4 border-green-500">
+      <p class="text-gray-500 text-sm">Done</p>
+      <h2 class="text-2xl font-bold">{{ getCount('DONE') }}</h2>
+    </div>
+  </div>
+
+  <!-- 🔷 TOOLBAR -->
+  <div class="flex flex-col lg:flex-row gap-4">
+    <!-- 🔹 LEFT SIDE -->
+    <div class="flex-1">
+      <!-- FILTER BAR -->
+      <div class="flex flex-col sm:flex-row justify-between items-center gap-2 mb-4">
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-light" (click)="filterTasks('ALL')">All</button>
+          <button class="btn btn-light" (click)="filterTasks('TODO')">To-Do</button>
+          <button class="btn btn-light" (click)="filterTasks('IN_PROGRESS')">In Progress</button>
+          <button class="btn btn-light" (click)="filterTasks('DONE')">Done</button>
+          <button class="btn btn-light" (click)="filterTasks('ASSIGNED')">Assigned to Me</button>
+        </div>
+
+        <div class="flex gap-2 w-full sm:w-auto">
+          <button
+            class="px-3 py-2 bg-purple-600 text-white rounded w-full sm:w-auto"
+            (click)="sortByPriority()"
+          >
+            Sort: Priority
+          </button>
+          <button
+            class="px-3 py-2 bg-blue-600 text-white rounded w-full sm:w-auto"
+            (click)="toggleAnalytics()"
+          >
+            {{ showAnalytics ? 'Hide Analytics' : 'Show Analytics' }}
+          </button>
+
+          <button class="btn btn-primary w-full sm:w-auto" (click)="openForm()">+ New Task</button>
+        </div>
+      </div>
+
+      <!-- 🔷 ANALYTICS PANEL -->
+      <div *ngIf="showAnalytics" class="bg-white p-4 rounded-xl shadow mb-4">
+        <h3 class="font-bold text-lg mb-3">Analytics Overview</h3>
+
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+          <div class="p-3 bg-gray-50 rounded border-t-4 border-blue-500">
+            <p class="text-sm text-gray-500">Completion Rate</p>
+            <h2 class="text-xl font-bold">{{ summary?.completionRate | number: '1.2-2' }}%</h2>
+          </div>
+
+          <div class="p-3 bg-gray-50 rounded border-t-4 border-red-500">
+            <p class="text-sm text-gray-500">Overdue</p>
+            <h2 class="text-xl font-bold">{{ summary?.overdue || 0 }}</h2>
+          </div>
+
+          <div class="p-3 bg-gray-50 rounded border-t-4 border-orange-500">
+            <p class="text-sm text-gray-500">Due Today</p>
+            <h2 class="text-xl font-bold">{{ summary?.dueToday || 0 }}</h2>
+          </div>
+
+          <div class="p-3 bg-gray-50 rounded border-t-4 border-green-500">
+            <p class="text-sm text-gray-500">This Week</p>
+            <h2 class="text-xl font-bold">{{ summary?.thisWeek || 0 }}</h2>
+          </div>
+
+          <div class="p-3 bg-gray-50 rounded border-t-4 border-purple-500">
+            <p class="text-sm text-gray-500">Total</p>
+            <h2 class="text-xl font-bold">{{ summary?.totalTasks || 0 }}</h2>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-gray-50 p-4 rounded">
+            <canvas id="statusChart"></canvas>
+          </div>
+
+          <div class="bg-gray-50 p-4 rounded">
+            <canvas id="priorityChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 🔷 EMPTY STATE -->
+      <div
+        *ngIf="filteredTasks.length === 0"
+        class="flex flex-col items-center justify-center mt-16 text-gray-500 text-center"
+      >
+        <h2 class="text-xl font-semibold">You have no tasks yet.</h2>
+        <p class="text-sm mt-1">Create one to get started!</p>
+
+        <button
+          (click)="openForm()"
+          class="mt-4 px-5 py-2 bg-blue-600 text-white rounded-lg shadow hover:bg-blue-700"
+        >
+          + Create Task
+        </button>
+      </div>
+
+      <!-- 🔷 TASK GRID -->
+      <div *ngIf="filteredTasks.length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div
+          *ngFor="let t of filteredTasks"
+          class="bg-white p-4 rounded-xl shadow border-l-4 transition hover:shadow-md"
+          [ngClass]="{
+            'border-red-500': (t | taskDueDate) === 'overdue',
+
+            'border-amber-500':
+              (t | taskDueDate) === 'today' || t.priority === 'MEDIUM' || t.priority === 'LOW',
+
+            'border-green-500': (t | taskDueDate) === 'done',
+
+            'border-gray-300': (t | taskDueDate) === 'upcoming',
+          }"
+        >
+          <!-- TITLE -->
+          <h5
+            class="font-semibold text-lg"
+            [ngClass]="{ 'text-red-600': (t | taskDueDate) === 'overdue' }"
+          >
+            {{ t.title }}
+          </h5>
+
+          <p class="text-sm text-gray-600 mt-1">{{ t.description }}</p>
+
+          <!-- STATUS + PRIORITY -->
+          <div class="flex gap-2 mt-2">
+            <span
+              class="text-xs px-2 py-1 rounded"
+              [ngClass]="{
+                'bg-blue-100 text-blue-600': t.status === 'TODO',
+                'bg-orange-100 text-orange-600': t.status === 'IN_PROGRESS',
+                'bg-green-100 text-green-600': t.status === 'DONE',
+              }"
+            >
+              {{ t.status }}
+            </span>
+
+            <span
+              class="text-xs px-2 py-1 rounded font-semibold"
+              [ngClass]="{
+                'bg-red-100 text-red-700': t.priority === 'HIGH',
+                'bg-amber-100 text-amber-700': t.priority === 'MEDIUM',
+                'bg-green-100 text-green-700': t.priority === 'LOW',
+              }"
+            >
+              {{ t.priority }}
+            </span>
+          </div>
+
+          <!-- 🔔 DUE DATE ALERT -->
+          <div class="mt-2 text-xs font-semibold">
+            <span *ngIf="(t | taskDueDate) === 'overdue'" class="text-red-600">
+              Overdue — {{ t.dueDate | date: 'MMM dd' }}
+            </span>
+
+            <span *ngIf="(t | taskDueDate) === 'today'" class="text-amber-600">
+              Due Today — {{ t.dueDate | date: 'MMM dd' }}
+            </span>
+
+            <span *ngIf="(t | taskDueDate) === 'done'" class="text-gray-400">
+              Completed — {{ t.dueDate | date: 'MMM dd' }}
+            </span>
+
+            <span *ngIf="(t | taskDueDate) === 'upcoming'" class="text-gray-500">
+              Due: {{ t.dueDate | date: 'MMM dd' }}
+            </span>
+          </div>
+
+          <!-- ASSIGNEE -->
+          <div *ngIf="t.assignee" class="mt-2 flex items-center gap-2">
+            <div
+              class="w-6 h-6 rounded-full bg-purple-500 text-white flex items-center justify-center text-xs"
+            >
+              {{ t.assignee.fullName.charAt(0) }}
+            </div>
+            <span class="text-xs text-gray-600">{{ t.assignee.fullName }}</span>
+          </div>
+
+          <!-- ACTIONS -->
+          <div class="flex gap-2 mt-3">
+            <button class="btn btn-sm btn-secondary" (click)="viewTask(t)">Details</button>
+            <button class="btn btn-sm btn-primary" (click)="editTask(t)">Edit</button>
+            <button class="btn btn-sm btn-danger" (click)="deleteTask(t.id)">Delete</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🔷 RIGHT SIDE ACTIVITY FEED -->
+    <div class="w-full lg:w-80">
+      <div class="bg-white rounded-xl shadow p-3 flex flex-col h-[420px]">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="font-semibold text-lg">Activity Feed</h3>
+
+          <button class="text-sm px-2 py-1 bg-blue-600 text-white rounded" (click)="loadFeed(true)">
+            Refresh
+          </button>
+        </div>
+
+        <div *ngIf="loadingFeed && activityFeed.length === 0" class="space-y-2">
+          <div class="h-8 bg-gray-200 animate-pulse rounded"></div>
+          <div class="h-8 bg-gray-200 animate-pulse rounded"></div>
+        </div>
+
+        <div
+          *ngIf="!loadingFeed && activityFeed.length === 0"
+          class="text-gray-400 text-center mt-10"
+        >
+          No activity yet
+        </div>
+
+        <div class="flex-1 overflow-y-auto space-y-2 pr-1" *ngIf="activityFeed.length > 0">
+          <div *ngFor="let a of activityFeed" class="flex items-start gap-2 p-2 border-b">
+            <div
+              class="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs"
+              [ngClass]="{
+                'bg-blue-500': a.actionType === 'COMMENT',
+                'bg-orange-500': a.actionType === 'STATUS',
+                'bg-purple-500': a.actionType === 'ASSIGN',
+                'bg-green-500': a.actionType === 'CREATE',
+                'bg-red-500': a.actionType === 'PRIORITY',
+                'bg-gray-400': a.actionType === 'DELETE',
+              }"
+            >
+              {{ a.actorName?.charAt(0) }}
+            </div>
+
+            <div class="text-sm">
+              <p class="font-medium">{{ a.message }}</p>
+              <p class="text-xs text-gray-400">{{ a.createdAt | date: 'short' }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 🔷 MODALS -->
+
+<app-task-form *ngIf="showForm" [task]="selectedTask" (close)="closeForm()" (refresh)="loadTasks()">
+</app-task-form>
+
+<app-task-detail
+  *ngIf="showDetail"
+  [task]="selectedTask"
+  (close)="showDetail = false"
+  (activity)="addActivity($event)"
+>
+</app-task-detail>
